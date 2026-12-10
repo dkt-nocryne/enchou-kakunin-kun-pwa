@@ -9,31 +9,37 @@ const DEFAULT_SETTINGS = {
   duration2: 60,
   duration3: 90,
 
-  // 男性料金
+  // ※ キー名は旧仕様のまま。画面上の並び（カウンター1〜4）と対応：
+  //   カウンター1 = price / labelMaleCustomer
+  //   カウンター2 = mainNominationPrice / labelMainNomination
+  //   カウンター3 = inhouseNominationPrice / labelInhouseNomination
+  //   カウンター4 = femalePrice / labelFemaleCustomer
+
+  // カウンター1 料金
   price1: 3600,
   price2: 7200,
   price3: 10800,
 
-  // 女性料金
-  femalePrice1: 1800,
-  femalePrice2: 3600,
-  femalePrice3: 5400,
-
-  // 本指名料金
+  // カウンター2 料金
   mainNominationPrice1: 2400,
   mainNominationPrice2: 2400,
   mainNominationPrice3: 4800,
 
-  // 場内指名料金
-  inhouseNominationPrice1: 2400,
-  inhouseNominationPrice2: 2400,
-  inhouseNominationPrice3: 4800,
+  // カウンター3 料金
+  inhouseNominationPrice1: 1800,
+  inhouseNominationPrice2: 3600,
+  inhouseNominationPrice3: 5400,
 
-  // 表示ラベル（1セット）
+  // カウンター4 料金（初期値は空欄。計算上は0として扱われる）
+  femalePrice1: null,
+  femalePrice2: null,
+  femalePrice3: null,
+
+  // 表示ラベル（空欄の行は非表示・計算対象外）
   labelMaleCustomer: 'お客様（男性）',
-  labelMainNomination: '本指名',
-  labelInhouseNomination: '場内指名',
-  labelFemaleCustomer: 'お客様（女性）',
+  labelMainNomination: '指名',
+  labelInhouseNomination: 'お客様（女性）',
+  labelFemaleCustomer: '',
 
   // カード手数料（%）
   cardFeePercent: 10
@@ -152,14 +158,17 @@ function applyCardFee(amount, percent) {
 // ================================
 // 計算ロジック（ベース）
 // ================================
+// ラベルが空欄の行は画面に表示されないため、その人数は計算に含めない
+function isLabelVisible(text) {
+  return String(text ?? '').trim() !== '';
+}
+
 function calcTotals(settings, state) {
-  const {
-    currentCharge,
-    customerCount,
-    femaleCustomerCount,
-    mainNominationCount,
-    inhouseNominationCount
-  } = state;
+  const { currentCharge } = state;
+  const customerCount = isLabelVisible(settings.labelMaleCustomer) ? state.customerCount : 0;
+  const femaleCustomerCount = isLabelVisible(settings.labelFemaleCustomer) ? state.femaleCustomerCount : 0;
+  const mainNominationCount = isLabelVisible(settings.labelMainNomination) ? state.mainNominationCount : 0;
+  const inhouseNominationCount = isLabelVisible(settings.labelInhouseNomination) ? state.inhouseNominationCount : 0;
 
   const total1 = currentCharge +
     (customerCount * settings.price1 +
@@ -228,7 +237,7 @@ function applyUiLabels(settings) {
 
     const row = safeGetEl(rowId);
     if (row) {
-      row.style.display = (v === '') ? 'none' : '';
+      row.style.display = isLabelVisible(v) ? '' : 'none';
     }
   };
 
