@@ -299,12 +299,17 @@ function createExtensionCard(duration, amount) {
 }
 
 // ================================
-// 文字サイズ自動調整（現在会計を上限に高さ・幅へ合わせる）
+// 文字サイズ自動調整
+// カードの高さと横幅の両方に収まる最大サイズまで大きくする。
+// 桁が増えて横幅に収まらないときは、横幅に合わせて自動で縮める。
+// 延長カードの金額は「現在のお会計」の文字サイズを上限にする。
 // ================================
-function fitTextToWidth(el) {
-  if (!el) return;
+const AMOUNT_LINE_HEIGHT = 1.15; // .card-amount の line-height と同じ
+const AMOUNT_WIDTH_MARGIN = 0.97; // 右端で切れないための余裕
+
+// 金額表示を「¥」と数字の span に組み直す（¥は CSS で小さく表示）
+function buildAmountSpan(el) {
   const text = el.textContent;
-  const card = el.closest('.extension-card');
   const span = document.createElement('span');
   span.style.display = 'inline-block';
   span.style.whiteSpace = 'nowrap';
@@ -317,27 +322,63 @@ function fitTextToWidth(el) {
   digits.textContent = (text ?? '').replace(/^¥/, '');
   span.append(yen, digits);
   el.replaceChildren(span);
-  // 前回の縮小をリセットして、カードの高さと幅から毎回計算する。
-  el.style.fontSize = '';
-  let size = parseFloat(getComputedStyle(el).fontSize);
-  if (card) {
-    const current = safeGetEl('currentChargeDisplay');
-    const reference = current ? parseFloat(getComputedStyle(current).fontSize) : size;
-    const style = getComputedStyle(card);
-    const availableHeight = card.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
-    size = Math.min(reference, availableHeight / 1.15);
-  }
+  return span;
+}
+
+function contentHeight(el) {
+  const style = getComputedStyle(el);
+  return el.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom);
+}
+
+// maxSize から始めて、横幅に収まらなければ縮める
+function fitAmount(el, span, maxSize) {
+  let size = Math.max(1, maxSize);
   el.style.fontSize = size + 'px';
-  // 桁数が多い場合は横幅に合わせる。縮小後も右端で切れない。
   if (span.scrollWidth > el.clientWidth) {
-    size *= el.clientWidth / span.scrollWidth * 0.97;
+    size *= el.clientWidth / span.scrollWidth * AMOUNT_WIDTH_MARGIN;
     el.style.fontSize = size + 'px';
   }
+  return size;
 }
 
 function fitAllAmounts() {
-  fitTextToWidth(safeGetEl('currentChargeDisplay'));
-  document.querySelectorAll('.extension-card .card-amount').forEach(fitTextToWidth);
+  const current = safeGetEl('currentChargeDisplay');
+  const extensions = [...document.querySelectorAll('.extension-card .card-amount')];
+  const all = [current, ...extensions].filter(Boolean);
+  if (all.length === 0) return;
+
+  const spans = new Map(all.map(el => [el, buildAmountSpan(el)]));
+  // CSS で決めている基準サイズ（clamp(48px, 15vw, 64px)）。小さい画面でもこれより小さくはしない
+  if (current) current.style.fontSize = '';
+  const baseSize = current ? parseFloat(getComputedStyle(current).fontSize) : 0;
+  // 前回の文字サイズがカードの高さに影響しないよう、いったん小さくしてから測る
+  all.forEach(el => { el.style.fontSize = '1px'; });
+
+  let currentSize = Infinity;
+  if (current) {
+    const card = current.closest('.price-card');
+    let maxSize = baseSize;
+    if (card) {
+      const style = getComputedStyle(current);
+      const foot = card.querySelector('.summary-foot');
+      const available = contentHeight(card)
+        - (foot ? foot.offsetHeight : 0)
+        - parseFloat(style.marginTop) - parseFloat(style.marginBottom);
+      maxSize = Math.max(baseSize, available / AMOUNT_LINE_HEIGHT);
+    }
+    currentSize = fitAmount(current, spans.get(current), maxSize);
+  }
+
+  // 延長カードどうしは、いちばん小さく収まったサイズにそろえる（見た目を統一）
+  const sizes = extensions.map(el => {
+    const card = el.closest('.extension-card');
+    const maxSize = Math.min(currentSize, contentHeight(card) / AMOUNT_LINE_HEIGHT);
+    return fitAmount(el, spans.get(el), maxSize);
+  });
+  if (sizes.length > 0) {
+    const shared = Math.min(...sizes);
+    extensions.forEach(el => { el.style.fontSize = shared + 'px'; });
+  }
 }
 
 let amountResizeObserver;
@@ -732,3 +773,21 @@ function initSettingsEditorScreen() {
 
 // 画面幅の変化でも大きな金額をカード内に収める。
 window.addEventListener('resize', scheduleAmountResize);
+
+// ================================
+// 実際に見えている高さで画面を組む
+// 一部のAndroid（Galaxyのホーム画面アプリなど）では 100dvh がナビゲーションバーの分まで
+// 含んでしまい、下端のカードトグルが見切れるため、実測した高さを --app-height に入れる。
+// ================================
+function syncAppHeight() {
+  // 入力中はキーボードで高さが変わるので、レイアウトを動かさない
+  const active = document.activeElement;
+  if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+  const height = Math.min(window.innerHeight, document.documentElement.clientHeight || Infinity);
+  if (height > 0) document.documentElement.style.setProperty('--app-height', height + 'px');
+}
+syncAppHeight();
+window.addEventListener('resize', syncAppHeight);
+window.addEventListener('orientationchange', syncAppHeight);
+window.addEventListener('pageshow', syncAppHeight);
+document.addEventListener('focusout', () => setTimeout(syncAppHeight, 300));

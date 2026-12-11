@@ -335,6 +335,8 @@ body.luxury-body {
 .luxury-body .app-container {
   height: 100vh;
   height: 100dvh;
+  /* app.js が実測した表示領域の高さ（未設定なら 100dvh） */
+  height: var(--app-height, 100dvh);
 }
 .luxury-body .app-header { flex-shrink: 0; }
 .luxury-body .app-main { min-height: 0; }
