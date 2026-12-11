@@ -335,11 +335,16 @@ body.luxury-body {
 .luxury-body .app-header { flex-shrink: 0; }
 .luxury-body .app-main { min-height: 0; }
 .luxury-body .display-wrapper { min-height: 100%; }
-.luxury-body #extensionCards { flex: 1; }
+/* 高さの配分：Android版と同じく「現在のお会計 1.12 : 延長カード各 1」。
+   延長カードだけが余白を吸収して縦長になるのを防ぐため、
+   #extensionCards を透過させて全カードを同じ並びで伸縮させる。 */
+.luxury-body #extensionCards { display: contents; }
+.luxury-body .display-wrapper .price-card { flex: 1.12 1 0; }
 .luxury-body .display-wrapper .extension-card {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 100px;
 }
+.luxury-body .display-wrapper .extension-card + .extension-card { margin-top: 12px !important; }
 
 /* 詳細設定：メインと同じ黒・シャンパンゴールドで統一。 */
 .settings-body .settings-header {
