@@ -399,3 +399,19 @@ body.luxury-body {
   outline-offset: 2px;
 }
 .settings-body .field-input::placeholder { color: #888477; }
+
+/* 割引額：人数カウンターの下、詳細設定ボタンの上 */
+.discount-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.discount-head .field-label { margin-bottom: 0; font-size: 16px; }
+#discountFields .field-input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+#discountFields .field-input + .field-label { margin-top: 14px; }

@@ -64,6 +64,26 @@ const LS_KEYS = {
   CARD_FEE_ENABLED: 'bix_cardFeeEnabled'
 };
 
+// 割引額（延長パターンごと）。アプリを閉じると消えるよう sessionStorage に置く（Android版と同じ挙動）
+const SS_DISCOUNTS = 'bix_discounts';
+const MAX_PATTERN_COUNT = 3;
+
+function loadDiscounts() {
+  try {
+    const arr = JSON.parse(sessionStorage.getItem(SS_DISCOUNTS) || '[]');
+    return Array.from({ length: MAX_PATTERN_COUNT }, (_, i) => {
+      const v = parseInt(String(arr[i] ?? ''), 10);
+      return isNaN(v) ? 0 : v;
+    });
+  } catch {
+    return Array(MAX_PATTERN_COUNT).fill(0);
+  }
+}
+
+function saveDiscounts(discounts) {
+  sessionStorage.setItem(SS_DISCOUNTS, JSON.stringify(discounts));
+}
+
 // ================================
 // ユーティリティ
 // ================================
@@ -165,6 +185,8 @@ function isLabelVisible(text) {
 
 function calcTotals(settings, state) {
   const { currentCharge } = state;
+  // 割引額はカード手数料の前に引く（Android版と同じ順序）
+  const discounts = state.discounts ?? [0, 0, 0];
   const customerCount = isLabelVisible(settings.labelMaleCustomer) ? state.customerCount : 0;
   const femaleCustomerCount = isLabelVisible(settings.labelFemaleCustomer) ? state.femaleCustomerCount : 0;
   const mainNominationCount = isLabelVisible(settings.labelMainNomination) ? state.mainNominationCount : 0;
@@ -174,19 +196,22 @@ function calcTotals(settings, state) {
     (customerCount * settings.price1 +
      femaleCustomerCount * settings.femalePrice1 +
      mainNominationCount * settings.mainNominationPrice1 +
-     inhouseNominationCount * settings.inhouseNominationPrice1);
+     inhouseNominationCount * settings.inhouseNominationPrice1) -
+    discounts[0];
 
   const total2 = currentCharge +
     (customerCount * settings.price2 +
      femaleCustomerCount * settings.femalePrice2 +
      mainNominationCount * settings.mainNominationPrice2 +
-     inhouseNominationCount * settings.inhouseNominationPrice2);
+     inhouseNominationCount * settings.inhouseNominationPrice2) -
+    discounts[1];
 
   const total3 = currentCharge +
     (customerCount * settings.price3 +
      femaleCustomerCount * settings.femalePrice3 +
      mainNominationCount * settings.mainNominationPrice3 +
-     inhouseNominationCount * settings.inhouseNominationPrice3);
+     inhouseNominationCount * settings.inhouseNominationPrice3) -
+    discounts[2];
 
   return { total1, total2, total3 };
 }
@@ -214,7 +239,8 @@ function loadState() {
     femaleCustomerCount: loadInt(LS_KEYS.FEMALE_CUSTOMER_COUNT, 0),
     mainNominationCount: loadInt(LS_KEYS.MAIN_NOMINATION_COUNT, 0),
     inhouseNominationCount: loadInt(LS_KEYS.INHOUSE_NOMINATION_COUNT, 0),
-    cardFeeEnabled: loadBool(LS_KEYS.CARD_FEE_ENABLED, false)
+    cardFeeEnabled: loadBool(LS_KEYS.CARD_FEE_ENABLED, false),
+    discounts: loadDiscounts()
   };
 }
 
@@ -344,9 +370,54 @@ function initApp() {
   updateCalculator();
 }
 
+// ================================
+// 割引額の入力欄（index.html）
+// 表示中の延長パターンごとに1つ。入力中に作り直すとフォーカスが外れるため、
+// パターン数や延長時間が変わったときだけ作り直す。
+// ================================
+let discountFieldsKey = '';
+
+function renderDiscountFields(settings) {
+  const container = safeGetEl('discountFields');
+  if (!container) return;
+
+  const count = clampInt(settings.cardCount, 1, MAX_PATTERN_COUNT);
+  const durations = [settings.duration1, settings.duration2, settings.duration3].slice(0, count);
+  const key = JSON.stringify(durations);
+  if (key === discountFieldsKey) return;
+  discountFieldsKey = key;
+
+  const discounts = loadDiscounts();
+  container.replaceChildren();
+  durations.forEach((duration, i) => {
+    const id = `discount${i + 1}`;
+    const label = document.createElement('label');
+    label.className = 'field-label';
+    label.htmlFor = id;
+    label.textContent = `${duration}分延長の割引額`;
+
+    const input = document.createElement('input');
+    input.id = id;
+    input.type = 'number';
+    input.inputMode = 'numeric';
+    input.className = 'field-input right';
+    input.value = discounts[i] || '';
+    input.addEventListener('input', () => {
+      const v = parseInt(String(input.value ?? '').replace(/[^0-9]/g, ''), 10);
+      const next = loadDiscounts();
+      next[i] = isNaN(v) ? 0 : v;
+      saveDiscounts(next);
+      updateCalculator();
+    });
+
+    container.append(label, input);
+  });
+}
+
 function updateCalculator() {
   const settings = loadSettings();
   applyUiLabels(settings);
+  renderDiscountFields(settings);
 
   const state = loadState();
 
@@ -431,6 +502,16 @@ function initInputBindings() {
     currentChargeReset.addEventListener('click', () => {
       if (currentChargeInput) currentChargeInput.value = '';
       saveString(LS_KEYS.CURRENT_CHARGE, '0');
+      updateCalculator();
+    });
+  }
+
+  // 割引額のリセット（全パターンを空欄に戻す）
+  const discountReset = safeGetEl('discountReset');
+  if (discountReset) {
+    discountReset.addEventListener('click', () => {
+      saveDiscounts(Array(MAX_PATTERN_COUNT).fill(0));
+      document.querySelectorAll('#discountFields input').forEach(el => { el.value = ''; });
       updateCalculator();
     });
   }

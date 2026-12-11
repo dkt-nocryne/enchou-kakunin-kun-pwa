@@ -11,7 +11,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="延長確認">
-  <link rel="stylesheet" href="style.css?v=v28">
+  <link rel="stylesheet" href="style.css?v=v29">
 </head>
 
 <body class="app-body luxury-body">
@@ -93,6 +93,14 @@
 
       </div>
 
+      <div class="card discount-card">
+        <div class="discount-head">
+          <span class="field-label">割引額</span>
+          <button id="discountReset" class="btn secondary" type="button">リセット</button>
+        </div>
+        <div id="discountFields"></div>
+      </div>
+
       <div class="spacer"></div>
 
       <button class="btn primary full" type="button" onclick="location.href='settings.html'">詳細設定</button>
@@ -100,7 +108,7 @@
     </main>
   </div>
 
-  <script src="app.js?v=v28"></script>
+  <script src="app.js?v=v29"></script>
   <script>
     document.addEventListener('DOMContentLoaded', initApp);
 
