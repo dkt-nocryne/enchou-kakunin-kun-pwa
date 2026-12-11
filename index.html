@@ -11,27 +11,14 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black">
   <meta name="apple-mobile-web-app-title" content="延長確認">
-  <link rel="stylesheet" href="style.css?v=v30">
+  <link rel="stylesheet" href="style.css?v=v31">
 </head>
 
 <body class="app-body luxury-body">
   <div class="app-container">
-    <header class="app-header app-header--with-toggle">
-      <div class="app-brand"><span class="brand-mark" aria-hidden="true">E</span><h1 class="app-title">延長確認</h1></div>
-      <div class="header-toggle">
-        <span class="toggle-text">カード</span>
-        <label class="switch" aria-label="カード手数料">
-          <input id="cardFeeToggle" type="checkbox">
-          <span class="slider"></span>
-        </label>
-      </div>
-    </header>
-
     <main class="app-main scroll">
 
       <div class="display-wrapper">
-        <div id="displayCaption" class="luxury-caption" hidden></div>
-
         <div class="card price-card">
           <div id="currentChargeDisplay" class="card-amount">¥0</div>
           <div class="summary-foot"><span></span>現在のお会計<span></span></div>
@@ -40,6 +27,14 @@
         <div class="extension-heading">延長後のお会計</div>
         <div id="extensionCards"></div>
         <div class="pricing-footer"><span id="cardFeeNote">カード手数料なし</span><span>延長確認</span></div>
+        <!-- カード手数料トグル：Android版と同じく料金表示の右下 -->
+        <div class="card-fee-toggle">
+          <span class="toggle-text">カード</span>
+          <label class="switch" aria-label="カード手数料">
+            <input id="cardFeeToggle" type="checkbox">
+            <span class="slider"></span>
+          </label>
+        </div>
 
       </div>
 
@@ -108,7 +103,7 @@
     </main>
   </div>
 
-  <script src="app.js?v=v30"></script>
+  <script src="app.js?v=v31"></script>
   <script>
     document.addEventListener('DOMContentLoaded', initApp);
 
