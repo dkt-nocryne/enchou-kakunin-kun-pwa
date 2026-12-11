@@ -291,7 +291,11 @@ body.luxury-body {
 .luxury-body .switch input:focus-visible + .slider { outline: 2px solid #d6bc82; outline-offset: 4px; }
 .luxury-body .app-main { padding: 19px 22px 24px; }
 /* 計算画面はヘッダーが無いので上の余白を詰める（ノッチ端末はセーフエリア分だけ空ける） */
-.luxury-body:not(.settings-body) .app-main { padding-top: calc(12px + env(safe-area-inset-top, 0px)); }
+.luxury-body:not(.settings-body) .app-main {
+  padding-top: calc(12px + env(safe-area-inset-top, 0px));
+  /* 下側も詰め、Androidのナビゲーションバー・iPhoneのホームバーに重なる分だけ空ける */
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
+}
 .luxury-body .display-wrapper { height: auto; min-height: 0; gap: 0; margin-bottom: 20px; }
 .luxury-body .display-wrapper .price-card { position: relative; flex: none; padding: 23px 14px 21px !important; border-radius: 5px; border: 1px solid #494334; background: linear-gradient(135deg, #2c2a21, #1d1e18 65%, #25231d); }
 .luxury-body .price-card:before { content: ""; position: absolute; inset: 7px; border: 1px solid #d6bc8230; pointer-events: none; }
@@ -342,7 +346,7 @@ body.luxury-body {
 .luxury-body .display-wrapper .price-card { flex: 1.12 1 0; }
 .luxury-body .display-wrapper .extension-card {
   flex: 1 1 0;
-  min-height: 100px;
+  min-height: 88px;
 }
 .luxury-body .display-wrapper .extension-card + .extension-card { margin-top: 12px !important; }
 
