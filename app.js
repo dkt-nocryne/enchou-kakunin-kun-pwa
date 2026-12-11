@@ -3,7 +3,7 @@
 // ================================
 const DEFAULT_SETTINGS = {
   cardCount: 2,
-  displayCaption: 'EXTENSION · COLLECTION',
+  displayCaption: '',
 
   duration1: 30,
   duration2: 60,
