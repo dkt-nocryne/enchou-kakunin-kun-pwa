@@ -1,13 +1,4 @@
 /* ================================
-   1. フォント定義
-================================ */
-@font-face {
-  font-family: 'lineseedjp';
-  src: url('./fonts/lineseedjp_a_ttf_bd.ttf');
-  font-display: swap;
-}
-
-/* ================================
    既存の基本設定・リセット
 ================================ */
 :root { color-scheme: none; }
@@ -17,7 +8,7 @@ html, body { height: 100%; }
 
 body.app-body {
   margin: 0;
-  font-family: 'lineseedjp', system-ui, -apple-system, sans-serif;
+  font-family: system-ui, -apple-system, sans-serif;
   background: #ffffff;
   color: #000000;
 }
@@ -417,3 +408,35 @@ body.luxury-body {
   min-width: 0;
 }
 #discountFields .field-input + .field-label { margin-top: 14px; }
+
+/* 更新のお知らせ：下端に小さく1行。入力欄を隠しすぎないようにし、「あとで」で閉じられる */
+.update-notice {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+  z-index: 10000;
+  max-width: 536px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 8px 8px 14px;
+  border: 1px solid #d6bc82;
+  border-radius: 8px;
+  background: #20211c;
+  color: #f7f1e5;
+  font-size: 13px;
+  box-shadow: 0 2px 12px #0008;
+}
+.update-notice span { flex: 1; min-width: 0; }
+.update-notice button {
+  flex: none;
+  border: none;
+  border-radius: 6px;
+  padding: 8px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.update-notice-apply { background: #d6bc82; color: #161713; }
+.update-notice-later { background: transparent; color: #b9b4a7; }
