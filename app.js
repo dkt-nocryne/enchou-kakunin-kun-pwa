@@ -347,6 +347,10 @@ function fitAllAmounts() {
   const all = [current, ...extensions].filter(Boolean);
   if (all.length === 0) return;
 
+  // 計算中に一瞬ページが短くなっても、スクロール位置がずれないよう覚えておく
+  const main = document.querySelector('.app-main');
+  const scrollTop = main ? main.scrollTop : 0;
+
   const spans = new Map(all.map(el => [el, buildAmountSpan(el)]));
   // CSS で決めている基準サイズ（clamp(48px, 15vw, 64px)）。小さい画面でもこれより小さくはしない
   if (current) current.style.fontSize = '';
@@ -379,6 +383,7 @@ function fitAllAmounts() {
     const shared = Math.min(...sizes);
     extensions.forEach(el => { el.style.fontSize = shared + 'px'; });
   }
+  if (main && main.scrollTop !== scrollTop) main.scrollTop = scrollTop;
 }
 
 let amountResizeObserver;
@@ -463,43 +468,52 @@ function updateCalculator() {
   const feeNote = safeGetEl('cardFeeNote');
   if (feeNote) feeNote.textContent = feeOn ? `カード手数料 ${feePercent}% 適用` : 'カード手数料なし';
 
+  // 金額や枚数が変わったときだけ文字サイズを計算し直す（＋−を押すたびの負荷を減らす）
+  let changed = false;
+
   // 現在の料金表示
   const currentChargeDisplay = safeGetEl('currentChargeDisplay');
   if (currentChargeDisplay) {
     const base = state.currentCharge;
     const shown = feeOn ? applyCardFee(base, feePercent) : base;
-    currentChargeDisplay.textContent = formatYen(shown);
+    changed = setAmountText(currentChargeDisplay, formatYen(shown)) || changed;
   }
 
-  // 延長カード生成
+  // 延長カード：枚数と延長時間が同じなら作り直さず、金額だけ書き換える
   const container = safeGetEl('extensionCards');
   if (!container) return;
 
-  container.innerHTML = '';
-
   const totals = calcTotals(settings, state);
+  const count = clampInt(settings.cardCount, 1, MAX_PATTERN_COUNT);
+  const cards = [
+    [settings.duration1, totals.total1],
+    [settings.duration2, totals.total2],
+    [settings.duration3, totals.total3]
+  ].slice(0, count).map(([duration, total]) => ({
+    duration,
+    amount: formatYen(feeOn ? applyCardFee(total, feePercent) : total)
+  }));
 
-  const t1 = feeOn ? applyCardFee(totals.total1, feePercent) : totals.total1;
-  const t2 = feeOn ? applyCardFee(totals.total2, feePercent) : totals.total2;
-  const t3 = feeOn ? applyCardFee(totals.total3, feePercent) : totals.total3;
-
-  if (settings.cardCount >= 1) {
-    container.appendChild(createExtensionCard(settings.duration1, t1));
+  const key = JSON.stringify(cards.map(c => c.duration));
+  if (container.dataset.key !== key) {
+    container.dataset.key = key;
+    container.replaceChildren(...cards.map(c => createExtensionCard(c.duration, 0)));
+    changed = true;
   }
-  if (settings.cardCount >= 2) {
-    container.appendChild(createExtensionCard(settings.duration2, t2));
-  }
-  if (settings.cardCount >= 3) {
-    container.appendChild(createExtensionCard(settings.duration3, t3));
-  }
-
-  // ★修正: Flexboxで高さを自動調整するため、旧パディング計算(applyCardPaddingByCount)は不要になりました。
-  // その代わり、描画後に文字サイズ調整を行います。
-
-  // 文字サイズ調整（描画フレームに合わせて実行）
-  requestAnimationFrame(() => {
-    fitAllAmounts();
+  container.querySelectorAll('.card-amount').forEach((el, i) => {
+    changed = setAmountText(el, cards[i].amount) || changed;
   });
+
+  // 文字サイズ調整（描画フレームに合わせて1回だけ実行）
+  if (changed) scheduleAmountResize();
+}
+
+// 表示中の金額と違うときだけ書き換える。書き換えたら true
+function setAmountText(el, text) {
+  if (el.dataset.amount === text) return false;
+  el.dataset.amount = text;
+  el.textContent = text;
+  return true;
 }
 
 // ================================
@@ -702,19 +716,18 @@ function initSettingsEditorScreen() {
     previousController = current;
   });
 
+  // 入力欄にかぶらないよう、下端に小さく1行で出す。「あとで」で閉じられる
+  let dismissed = false;
   function showUpdate() {
-    if (!registration?.waiting || notice) return;
+    if (!registration?.waiting || notice || dismissed) return;
     notice = document.createElement('div');
+    notice.className = 'update-notice';
     notice.setAttribute('role', 'status');
-    Object.assign(notice.style, {
-      position: 'fixed', bottom: '16px', left: '16px', right: '16px',
-      zIndex: '10000', padding: '16px', borderRadius: '12px',
-      background: '#fff', color: '#111', boxShadow: '0 2px 16px #0006'
-    });
-    const text = document.createElement('p');
-    text.textContent = '新しいバージョンがあります。更新すると画面を再読み込みします。';
+    const text = document.createElement('span');
+    text.textContent = '新しいバージョンがあります';
     const button = document.createElement('button');
     button.type = 'button';
+    button.className = 'update-notice-apply';
     button.textContent = '更新する';
     button.addEventListener('click', () => {
       const waiting = registration.waiting;
@@ -730,7 +743,17 @@ function initSettingsEditorScreen() {
         }
       }, 10000);
     });
-    notice.append(text, button);
+    const later = document.createElement('button');
+    later.type = 'button';
+    later.className = 'update-notice-later';
+    later.textContent = 'あとで';
+    later.addEventListener('click', () => {
+      // 次にアプリを開いたときにまた表示する
+      dismissed = true;
+      notice.remove();
+      notice = null;
+    });
+    notice.append(text, button, later);
     document.body.append(notice);
   }
 
@@ -779,15 +802,36 @@ window.addEventListener('resize', scheduleAmountResize);
 // 一部のAndroid（Galaxyのホーム画面アプリなど）では 100dvh がナビゲーションバーの分まで
 // 含んでしまい、下端のカードトグルが見切れるため、実測した高さを --app-height に入れる。
 // ================================
-function syncAppHeight() {
-  // 入力中はキーボードで高さが変わるので、レイアウトを動かさない
+function isKeyboardLikelyOpen() {
   const active = document.activeElement;
-  if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return;
+  if (active && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) return true;
+  // フォーカスが外れても、キーボードが閉じきるまでは表示領域が小さいまま
+  const vv = window.visualViewport;
+  return !!vv && vv.height < window.innerHeight - 100;
+}
+
+function syncAppHeight() {
+  // 入力中・キーボードが閉じる途中は高さが小さく測れてしまうので、レイアウトを動かさない
+  if (isKeyboardLikelyOpen()) return;
+  // iPhone でキーボードを閉じたあと画面全体がずれたまま残ることがあるので元に戻す
+  if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0);
   const height = Math.min(window.innerHeight, document.documentElement.clientHeight || Infinity);
   if (height > 0) document.documentElement.style.setProperty('--app-height', height + 'px');
 }
+
+// 画面サイズが動いている間は待ち、落ち着いてから測る
+let appHeightTimer;
+function scheduleAppHeight(delay = 150) {
+  clearTimeout(appHeightTimer);
+  appHeightTimer = setTimeout(syncAppHeight, delay);
+}
 syncAppHeight();
-window.addEventListener('resize', syncAppHeight);
-window.addEventListener('orientationchange', syncAppHeight);
-window.addEventListener('pageshow', syncAppHeight);
-document.addEventListener('focusout', () => setTimeout(syncAppHeight, 300));
+window.addEventListener('resize', () => scheduleAppHeight());
+window.addEventListener('orientationchange', () => scheduleAppHeight(300));
+window.addEventListener('pageshow', () => syncAppHeight());
+window.visualViewport?.addEventListener('resize', () => scheduleAppHeight());
+// キーボードが閉じるアニメーション（約0.3秒）が終わってから測る。念のため少し後にもう一度
+document.addEventListener('focusout', () => {
+  scheduleAppHeight(400);
+  setTimeout(syncAppHeight, 1000);
+});

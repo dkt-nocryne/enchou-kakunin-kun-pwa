@@ -1,11 +1,11 @@
 // リリースごとに必ず変更。同じ版名の再利用は禁止。
-const RELEASE = 'v34';
+const RELEASE = 'v35';
 const PREFIX = 'bix-extension-app-';
 const CACHE_NAME = PREFIX + RELEASE;
 const BASE = new URL('./', self.location.href);
 const FILES = [
   'index.html', 'settings.html', 'style.css', 'app.js', 'manifest.json',
-  'icons/icon-192.png', 'icons/icon-512.png', 'fonts/lineseedjp_a_ttf_bd.ttf'
+  'icons/icon-192.png', 'icons/icon-512.png'
 ];
 const URLS = FILES.map(file => new URL(file, BASE).href);
 
